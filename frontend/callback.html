@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Spotify Callback</title>
+</head>
+<body>
+    <h1>Connecting to Spotify...</h1>
+    <p id="status">Please wait...</p>
+
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        console.log("window location search is as follows:\n"+ window.location.search) ;
+        const code = urlParams.get('code');
+        console.log("authcode is as follows\n" + code) ;
+
+        const userId = localStorage.getItem("currentUserId");
+        console.log("user Id from local storage is as follows\n" + userId)
+
+        const requestBody = { authorizationCode: code } 
+
+        const jwt = localStorage.getItem("jwt");
+
+        if (code && userId) {
+            console.log("sending spotify connection to backend with auth code") ;
+            fetch(`http://localhost:8080/users/user/${userId}/spotify/connect`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json',
+                            'Authorization' : 'Bearer ' + jwt
+                 },
+                body: JSON.stringify(requestBody)
+            })
+            .then(response => response.json())
+            .then(data => {
+                
+                //might have to work on this part, handling response
+                document.getElementById('status').textContent = 'Success! Redirecting...';
+
+                setTimeout(() => {
+                    window.location.href = 'homepage.html';
+                }, 2000);
+            })
+            .catch(error => {
+                document.getElementById('status').textContent = 'Error: ' + error.message;
+            });
+        } else {
+            document.getElementById('status').textContent = 'Error: Missing authorization code or missing UserId from localstorage';
+        }
+    </script>
+</body>
+</html>
