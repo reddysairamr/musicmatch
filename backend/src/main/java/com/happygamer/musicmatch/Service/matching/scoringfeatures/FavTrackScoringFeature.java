@@ -1,6 +1,8 @@
 package com.happygamer.musicmatch.Service.matching.scoringfeatures;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Component;
 
@@ -22,18 +24,46 @@ public class FavTrackScoringFeature implements ScoringFeature{
             return 0 ;
         }
         
-        int sameCount = 0 ;
-        int totalCount = 0 ;
-        for (int i = 0 ; i < userAFavTracks.size() ; i ++){
-            for (int j = 0 ; j < userBFavTracks.size() ; j ++){
-                if (userAFavTracks.get(i).getSpotifyTrackId().equals(userBFavTracks.get(j).getSpotifyTrackId())){
-                    sameCount += 1 ;
-                }
+        // Build rank maps: trackId -> rank (0-based index)
+        Map<String, Integer> rankMapA = new HashMap<>();
+        for (int i = 0; i < userAFavTracks.size(); i++) {
+            rankMapA.put(userAFavTracks.get(i).getSpotifyTrackId(), i);
+        }
+        Map<String, Integer> rankMapB = new HashMap<>();
+        for (int i = 0; i < userBFavTracks.size(); i++) {
+            rankMapB.put(userBFavTracks.get(i).getSpotifyTrackId(), i);
+        }
+
+        // Compute raw score based on shared tracks
+        double rawScore = 0.0;
+        int sizeA = userAFavTracks.size();
+        int sizeB = userBFavTracks.size();
+        for (Map.Entry<String, Integer> entryA : rankMapA.entrySet()) {
+            String trackId = entryA.getKey();
+            Integer rankA = entryA.getValue();
+            Integer rankB = rankMapB.get(trackId);
+            if (rankB != null) {
+                // weight = n - index (where n is list size)
+                double weightA = sizeA - rankA;
+                double weightB = sizeB - rankB;
+                rawScore += (weightA + weightB) / 2.0; // average weight
             }
-        }    
-        totalCount = userAFavTracks.size() + (userBFavTracks.size() - sameCount) ;
-        double jaccardSimilarity = (double)sameCount/totalCount;    
-        return jaccardSimilarity ;
+        }
+
+        // Compute maximum possible score (perfect rank match for the overlapping portion)
+        int overlap = Math.min(sizeA, sizeB);
+        double maxScore = 0.0;
+        for (int i = 0; i < overlap; i++) {
+            double weightA = sizeA - i;
+            double weightB = sizeB - i;
+            maxScore += (weightA + weightB) / 2.0;
+        }
+
+        if (maxScore == 0) {
+            return 0.0;
+        }
+        return rawScore / maxScore;
+
     }
     
 }

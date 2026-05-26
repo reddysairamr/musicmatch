@@ -45,46 +45,53 @@ public class SpotifyServiceImpl implements SpotifyService {
 
     @Override
     public MusicPreference createMusicPreferenceByExchangeCodeForAccessToken(String userId, ExchangeCodeForAccessToken exchangeCodeForAccessToken) {
-        User user  = userService.getUserById(userId) ;
+        User user = userService.getUserById(userId);
+        AccessTokenResponse accessTokenResponse = exchangeCodeForAccessTokenResponse(exchangeCodeForAccessToken);
 
-        AccessTokenResponse  accessTokenResponse = exchangeCodeForAccessTokenResponse(exchangeCodeForAccessToken) ;
+        MusicPreference musicPreference = new MusicPreference();
 
-        MusicPreference musicPreference = new MusicPreference() ;
+        // Populate favourite artists and tracks using dedicated helper methods for clarity
+        List<SpotifyUserTopArtist> topArtists = fetchSpotifyUsertopArtists(accessTokenResponse);
+        musicPreference.setFavArtists(mapArtists(topArtists, musicPreference));
 
-        //TODO: Make each of these forloop things as a separate function to make the code more modular
-        List<SpotifyUserTopArtist> spotifyUserTopArtists = fetchSpotifyUsertopArtists(accessTokenResponse) ;
-        List<FavArtist> favArtists = new ArrayList<>() ;
-        for (int i = 0 ; i < spotifyUserTopArtists.size() ; i ++){    
-            FavArtist favArtist = new FavArtist() ;
-            favArtist.setSpotifyArtistId(spotifyUserTopArtists.get(i).getSpotifyArtistId());
-            favArtist.setArtistName(spotifyUserTopArtists.get(i).getArtistName());
-            // System.out.println("GENRE ");
-            // System.out.println(String.join(",", spotifyUserTopArtists.get(i).getGenres()));
-            // favArtist.setGenres(String.join(",", spotifyUserTopArtists.get(i).getGenres()));
-            favArtist.setArtistPopularity(spotifyUserTopArtists.get(i).getArtistPopularity());
-            
-            favArtist.setMusicPreference(musicPreference); //foreign Key for each favArtist obj
-            favArtists.add(favArtist) ;
-        }
-        musicPreference.setFavArtists(favArtists);
-
-        List<SpotifyUserTopTrack> spotifyUserTopTracks = fetchSpotifyUsertopTracks(accessTokenResponse) ;
-        List<FavTrack> favTracks = new ArrayList<>() ;
-        for (int i = 0 ; i < spotifyUserTopTracks.size() ; i ++){
-            FavTrack favTrack = new FavTrack() ;
-            favTrack.setSpotifyTrackId(spotifyUserTopTracks.get(i).getSpotifyTrackId());
-            favTrack.setTrackName(spotifyUserTopTracks.get(i).getTrackName());
-            favTrack.setTrackPopularity(spotifyUserTopTracks.get(i).getTrackPopularity());
-
-            favTrack.setMusicPreference(musicPreference); //foreign key for each favTrack obj
-            favTracks.add(favTrack) ;
-        }
-        musicPreference.setFavTracks(favTracks);
+        List<SpotifyUserTopTrack> topTracks = fetchSpotifyUsertopTracks(accessTokenResponse);
+        musicPreference.setFavTracks(mapTracks(topTracks, musicPreference));
 
         musicPreference.setUser(user);
-        musicPreferenceService.saveMusicPreference(userId, musicPreference) ;
+        musicPreferenceService.saveMusicPreference(userId, musicPreference);
+        return musicPreference;
+    }
 
-        return musicPreference ; 
+    /**
+     * Convert a list of Spotify artist DTOs into {@link FavArtist} entities linked to the given {@link MusicPreference}.
+     */
+    private List<FavArtist> mapArtists(List<SpotifyUserTopArtist> spotifyArtists, MusicPreference musicPreference) {
+        List<FavArtist> favArtists = new ArrayList<>();
+        for (SpotifyUserTopArtist artist : spotifyArtists) {
+            FavArtist favArtist = new FavArtist();
+            favArtist.setSpotifyArtistId(artist.getSpotifyArtistId());
+            favArtist.setArtistName(artist.getArtistName());
+            // Additional fields such as genres or popularity can be set here when needed.
+            favArtist.setMusicPreference(musicPreference);
+            favArtists.add(favArtist);
+        }
+        return favArtists;
+    }
+
+    /**
+     * Convert a list of Spotify track DTOs into {@link FavTrack} entities linked to the given {@link MusicPreference}.
+     */
+    private List<FavTrack> mapTracks(List<SpotifyUserTopTrack> spotifyTracks, MusicPreference musicPreference) {
+        List<FavTrack> favTracks = new ArrayList<>();
+        for (SpotifyUserTopTrack track : spotifyTracks) {
+            FavTrack favTrack = new FavTrack();
+            favTrack.setSpotifyTrackId(track.getSpotifyTrackId());
+            favTrack.setTrackName(track.getTrackName());
+            // Additional fields such as popularity can be set here when needed.
+            favTrack.setMusicPreference(musicPreference);
+            favTracks.add(favTrack);
+        }
+        return favTracks;
     }
 
     private List<SpotifyUserTopTrack> fetchSpotifyUsertopTracks(AccessTokenResponse accessTokenResponse) {

@@ -17,13 +17,13 @@ public class SpotifyUserTopArtist {
     @JsonProperty("id")
     private String spotifyArtistId ;
 
-    @JsonProperty("genres")
-    private List<String> genres ;
+    // @JsonProperty("genres")
+    // private List<String> genres ;
 
     @JsonProperty("name")
     private String artistName ;
 
-    @JsonProperty("popularity")
-    private Integer artistPopularity ;
+    // @JsonProperty("popularity")
+    // private Integer artistPopularity ;
     
 }

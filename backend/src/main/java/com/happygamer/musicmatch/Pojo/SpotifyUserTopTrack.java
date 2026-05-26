@@ -19,6 +19,6 @@ public class SpotifyUserTopTrack {
     @JsonProperty("name")
     private String trackName ;
 
-    @JsonProperty("popularity")
-    private Integer trackPopularity ;
+    // @JsonProperty("popularity")
+    // private Integer trackPopularity ;
 }

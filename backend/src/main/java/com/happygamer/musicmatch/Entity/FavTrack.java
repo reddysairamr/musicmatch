@@ -29,8 +29,8 @@ public class FavTrack {
     @Column(name = "spotify_track_id", nullable = false)
     private String spotifyTrackId ;
 
-    @Column(name = "track_popularity")
-    private Integer trackPopularity ;
+    // @Column(name = "track_popularity")
+    // private Integer trackPopularity ;
 
     @Column(name = "track_name")
     private String trackName ;

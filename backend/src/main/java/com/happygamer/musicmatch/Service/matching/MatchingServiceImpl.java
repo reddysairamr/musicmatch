@@ -16,9 +16,12 @@ import com.happygamer.musicmatch.Entity.MusicPreference;
 import com.happygamer.musicmatch.Entity.User;
 import com.happygamer.musicmatch.Exception.MusicPreferenceNotFoundException;
 import com.happygamer.musicmatch.Exception.UserNotFoundException;
+import com.happygamer.musicmatch.Pojo.UserRecommendation;
 import com.happygamer.musicmatch.Repository.MatchRepository;
 import com.happygamer.musicmatch.Repository.UserRepository;
 import com.happygamer.musicmatch.Service.matching.scoringfeatures.ScoringFeature;
+
+import jakarta.transaction.Transactional;
 
 @Service
 public class MatchingServiceImpl implements MatchingService{
@@ -32,8 +35,6 @@ public class MatchingServiceImpl implements MatchingService{
     @Autowired
     private List<ScoringFeature> features ;
 
-    //TODO: For now we are going to treat each feature having equal contribution to total match score calculation
-    //later consider what features are really important and what aren't and weigh their contributions accordindly
     @Override
     public double getTotalMatchScore(User userA, User userB) {
         MusicPreference userAMusicPreference = userA.getMusicPreference() ;
@@ -50,33 +51,58 @@ public class MatchingServiceImpl implements MatchingService{
         for (ScoringFeature feature : features){
             totalMatchScore += feature.calculate(userAMusicPreference, userBMusicPreference) ;
         }
-        return totalMatchScore ;
+        return totalMatchScore/features.size() ;
     }
 
     @Override
-    public List<User> getUserRecommendations(String userId) {
-        Optional<User> userOpt = userRepository.findById(userId) ;
-        if (userOpt.isPresent()){
-            List<User> recommendedUsers = new ArrayList<>() ;
-            //TODO:think of what will happen if matchesHavingUser returns 1 million items from your DB
-            // Get the top 10 results (Page 0, Size 10)
-            Pageable topTwenty = PageRequest.of(0, 20);
-            List<Match> matches = matchRepository.findAllMatchesForUser(userOpt.get(), topTwenty) ;
-            
-            for (int i = 0 ; i < matches.size() ; i ++){
-                if (matches.get(i).getUserA().getId().equals(userId)){
-                    recommendedUsers.add(matches.get(i).getUserB()) ;
-                }
-                else if (matches.get(i).getUserB().getId().equals(userId)){
-                    recommendedUsers.add(matches.get(i).getUserA()) ;
-                }
-            }
-            return recommendedUsers ;
+    public List<UserRecommendation> getUserRecommendations(String userId) {
+        Optional<User> userOpt = userRepository.findById(userId);
+        if (userOpt.isEmpty()) {
+            throw new UserNotFoundException(userId);
         }
-        throw new UserNotFoundException(userId);
+
+        // TODO: think of what will happen if matchesHavingUser returns 1 million items from your DB
+        // Get the top 20 results (Page 0, Size 20)
+        Pageable topTwenty = PageRequest.of(0, 20);
+        List<Match> matches = matchRepository.findAllMatchesForUser(userOpt.get(), topTwenty);
+
+        List<UserRecommendation> recommendedUsers = new ArrayList<>();
+        for (Match match : matches) {
+            User otherUser = null;
+            if (match.getUserA().getId().equals(userId)) {
+                otherUser = match.getUserB();
+            } else if (match.getUserB().getId().equals(userId)) {
+                otherUser = match.getUserA();
+            }
+            if (otherUser != null) {
+                recommendedUsers.add(mapUserToRecommendation(otherUser));
+            }
+        }
+        return recommendedUsers;
     }
 
-    @Scheduled(fixedRate = 1, timeUnit = TimeUnit.DAYS)
+    /**
+     * Helper method to convert a {@link User} entity into a {@link UserRecommendation} DTO.
+     * This centralises the field‑mapping logic and removes duplication from the recommendation
+     * generation code.
+     */
+    private UserRecommendation mapUserToRecommendation(User user) {
+        UserRecommendation userRec = new UserRecommendation();
+        userRec.setFirstName(user.getFirstName());
+        userRec.setLastName(user.getLastName());
+        // userRec.setMobileNumber(user.getMobileNumber());
+        userRec.setUserBio(user.getUserBio());
+        userRec.setCity(user.getCity());
+        userRec.setCountry(user.getCountry());
+        userRec.setDateOfBirth(user.getDateOfBirth());
+        // userRec.setStreetAddress(user.getStreetAddress());
+        userRec.setState(user.getState());
+        return userRec;
+    }
+
+    //TODO: All saves are part of one giant transaction that commits at the very end. What do you think happens if an exception is thrown halfway through processing 1000 user pairs?
+    @Transactional
+    @Scheduled(fixedRate = 60, timeUnit = TimeUnit.SECONDS)
     public void computeMatchScores() {
         //TODO: Here you are loading all the users in the database, this could be a huge bottleneck, later think of any other alternatives to this 
         Iterable<User> usersIterable = userRepository.findAll() ;

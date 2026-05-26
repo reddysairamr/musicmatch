@@ -71,6 +71,23 @@
                 font-weight: bold;
                 color: #555;
             }
+            /* Recommendations grid and cards */
+            .recommendations-grid {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+            .rec-card {
+                background: #fff;
+                border: 1px solid #ddd;
+                border-radius: 6px;
+                padding: 10px;
+                width: 180px;
+                box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+                font-size: 14px;
+            }
+            .rec-card h4 { margin: 0 0 5px; font-size: 16px; }
+            .rec-card p { margin: 2px 0; }
         </style>
     </head>
 
@@ -96,9 +113,21 @@
             <div id="spotifyResponse" class="response"></div>
         </div>
 
+        <!-- Recommendations Section -->
+        <div id="recommendationsContainer" class="container">
+            <h3>People You May Like</h3>
+            <div id="recommendations" class="recommendations-grid"></div>
+        </div>
+
     </body>
     <script>
         const API_BASE_URL = 'http://localhost:8080';
+        // Redirect to login if JWT is missing (user not authenticated)
+        const jwtCheck = localStorage.getItem('jwt');
+        if (!jwtCheck) {
+            window.location.href = 'login.html';
+            // Stop further script execution
+        }
         
         async function logout() {
             const jwt = localStorage.getItem("jwt") ;
@@ -154,6 +183,48 @@
             
             window.location.href = authUrl;
         }
+
+        // Load user recommendations and display as cards
+        async function loadRecommendations() {
+            const jwt = localStorage.getItem('jwt');
+            const userId = localStorage.getItem('currentUserId');
+            const container = document.getElementById('recommendations');
+            if (!jwt || !userId) {
+                container.innerHTML = '<p class="error">Please log in to see recommendations.</p>';
+                return;
+            }
+            try {
+                const response = await fetch(`${API_BASE_URL}/users/user/${userId}/recommendations`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': 'Bearer ' + jwt
+                    }
+                });
+                if (!response.ok) {
+                    throw new Error('Failed to fetch recommendations');
+                }
+                const data = await response.json();
+                if (Array.isArray(data) && data.length > 0) {
+                    data.forEach(rec => {
+                        const card = document.createElement('div');
+                        card.className = 'rec-card';
+                        card.innerHTML = `
+                            <h4>${rec.firstName || ''} ${rec.lastName || ''}</h4>
+                            <p>${rec.city || ''}, ${rec.state || ''}, ${rec.country || ''}</p>
+                            <p>${rec.userBio || ''}</p>`;
+                        container.appendChild(card);
+                    });
+                } else {
+                    container.innerHTML = '<p>No recommendations found.</p>';
+                }
+            } catch (error) {
+                console.error(error);
+                container.innerHTML = `<p class="error">Error loading recommendations.</p>`;
+            }
+        }
+
+        // Run after DOM is ready
+        window.addEventListener('DOMContentLoaded', loadRecommendations);
     </script>
 
 

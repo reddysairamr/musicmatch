@@ -29,14 +29,8 @@ public class FavArtist {
     @Column(name = "spotify_track_id", nullable = false)
     private String spotifyArtistId ;
 
-    // @Column(name = "genres")
-    // private String genres ; //comma separated genre names
-
     @Column(name = "artist_name")
     private String artistName ;
-
-    @Column(name = "artist_popularity")
-    private Integer artistPopularity ;
 
     @JsonIgnore
     @ManyToOne(optional = false)
