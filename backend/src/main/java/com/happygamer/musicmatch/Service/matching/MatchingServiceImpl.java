@@ -1,11 +1,14 @@
 package com.happygamer.musicmatch.Service.matching;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -25,6 +28,9 @@ import jakarta.transaction.Transactional;
 
 @Service
 public class MatchingServiceImpl implements MatchingService{
+
+    @Value("${waitTimeMs}")
+    private long waitTimeMs ;
 
     @Autowired
     private MatchRepository matchRepository ;
@@ -64,7 +70,8 @@ public class MatchingServiceImpl implements MatchingService{
         // TODO: think of what will happen if matchesHavingUser returns 1 million items from your DB
         // Get the top 20 results (Page 0, Size 20)
         Pageable topTwenty = PageRequest.of(0, 20);
-        List<Match> matches = matchRepository.findAllMatchesForUser(userOpt.get(), topTwenty);
+        Instant expiryThreshold = Instant.now().minusMillis(waitTimeMs) ;
+        List<Match> matches = matchRepository.findAllMatchesForUserExcludingPassed(userOpt.get(), expiryThreshold, topTwenty);
 
         List<UserRecommendation> recommendedUsers = new ArrayList<>();
         for (Match match : matches) {
@@ -88,6 +95,7 @@ public class MatchingServiceImpl implements MatchingService{
      */
     private UserRecommendation mapUserToRecommendation(User user) {
         UserRecommendation userRec = new UserRecommendation();
+        userRec.setUserId(user.getId());
         userRec.setFirstName(user.getFirstName());
         userRec.setLastName(user.getLastName());
         // userRec.setMobileNumber(user.getMobileNumber());

@@ -208,10 +208,13 @@
                     data.forEach(rec => {
                         const card = document.createElement('div');
                         card.className = 'rec-card';
+                        // Build card content with like and pass buttons
                         card.innerHTML = `
                             <h4>${rec.firstName || ''} ${rec.lastName || ''}</h4>
                             <p>${rec.city || ''}, ${rec.state || ''}, ${rec.country || ''}</p>
-                            <p>${rec.userBio || ''}</p>`;
+                            <p>${rec.userBio || ''}</p>
+                            <button class="like-btn" data-receiver="${rec.userId}">Like</button>
+                            <button class="pass-btn" data-receiver="${rec.userId}">Pass</button>`;
                         container.appendChild(card);
                     });
                 } else {
@@ -222,6 +225,46 @@
                 container.innerHTML = `<p class="error">Error loading recommendations.</p>`;
             }
         }
+        // Attach click handlers for like/pass using event delegation
+        const recommendationsContainer = document.getElementById('recommendations');
+        recommendationsContainer.addEventListener('click', async (event) => {
+            const target = event.target;
+            if (target.matches('.like-btn') || target.matches('.pass-btn')) {
+                const receiverId = target.getAttribute('data-receiver');
+                const performerId = localStorage.getItem('currentUserId');
+                const jwt = localStorage.getItem('jwt');
+                if (!performerId || !receiverId || !jwt) {
+                    alert('Missing authentication information.');
+                    return;
+                }
+        // Determine the action string expected by the backend (enum values)
+        const action = target.matches('.like-btn') ? 'LIKED' : 'PASSED';
+        try {
+            const resp = await fetch(`${API_BASE_URL}/interactions`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + jwt
+                },
+                body: JSON.stringify({
+                    performerUserId: performerId,
+                    receiverUserId: receiverId,
+                    action: action
+                })
+            });
+                    if (!resp.ok) {
+                        throw new Error('Failed to send interaction');
+                    }
+                    // Optionally give feedback
+                    target.disabled = true;
+                    const displayText = target.matches('.like-btn') ? 'Liked' : 'Passed';
+                    target.textContent = displayText;
+                } catch (err) {
+                    console.error(err);
+                    alert('Error sending interaction');
+                }
+            }
+        });
 
         // Run after DOM is ready
         window.addEventListener('DOMContentLoaded', loadRecommendations);

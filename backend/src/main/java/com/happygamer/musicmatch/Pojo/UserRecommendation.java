@@ -12,6 +12,7 @@ import lombok.Setter;
 @AllArgsConstructor
 @NoArgsConstructor
 public class UserRecommendation {
+    private String userId ;
     private String firstName ;
     private String lastName ;
     // private String mobileNumber ;

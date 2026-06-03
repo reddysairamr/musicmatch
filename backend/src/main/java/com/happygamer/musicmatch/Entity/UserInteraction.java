@@ -45,7 +45,6 @@ public class UserInteraction {
     private UserAction action ;
 
     @Column(name = "action_timestamp")
-    @CreationTimestamp
     private Instant timestamp ;
     
 }
